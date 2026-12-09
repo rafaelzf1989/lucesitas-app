@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lucesitas</title>
+    <style>
+        :root { --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; --neon: #00ffcc; --danger: #ff4444; --pending: #ffbb33; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 60px; }
+        h2 { color: var(--neon); font-size: 1.2rem; margin-bottom: 10px; }
+        .header { padding: 15px; background: #000; text-align: center; font-weight: bold; color: var(--neon); font-size: 1.5rem; border-bottom: 2px solid var(--neon); margin-bottom: 15px; }
+        .container { padding: 15px; }
+        .card { background: var(--card); padding: 15px; border-radius: 10px; margin-bottom: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        input, select, button { width: 100%; padding: 10px; margin: 5px 0; border-radius: 5px; border: 1px solid #333; background: #2a2a2a; color: white; font-size: 1rem; }
+        input:focus, select:focus { border-color: var(--neon); outline: none; }
+        button { background: var(--neon); color: #000; font-weight: bold; border: none; cursor: pointer; transition: 0.2s; }
+        button:active { transform: scale(0.95); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-secondary { background: #444; color: white; }
+        .nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; z-index: 100; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: #888; cursor: pointer; }
+        .nav-item.active { color: var(--neon); }
+        .nav-item span { font-size: 1.2rem; margin-bottom: 2px; }
+        .view { display: none; }
+        .view.active { display: block; }
+        .list-item { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #333; padding: 10px 0; }
+        .list-item:last-child { border-bottom: none; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+        .totales { background: #111; border: 1px solid var(--neon); padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.9rem; }
+        .totales p { display: flex; justify-content: space-between; margin: 4px 0; }
+        .badge { padding: 3px 6px; border-radius: 3px; font-size: 0.7rem; font-weight: bold; }
+        .bg-pending { background: var(--pending); color: #000; }
+        .bg-paid { background: var(--neon); color: #000; }
+    </style>
+</head>
+<body>
+    <div class="header">Lucesitas</div>
+    
+    <div class="container">
+        <!-- VISTA: VENTAS -->
+        <div id="view-ventas" class="view active">
+            <div class="card">
+                <h2>Nueva Venta</h2>
+                <input type="text" id="v-cliente" placeholder="Nombre del Cliente">
+                <div class="grid-2">
+                    <input type="number" id="v-cantidad" placeholder="Cant. Módulos" oninput="calcularVenta()">
+                    <input type="number" id="v-precio" placeholder="Precio por Módulo" oninput="calcularVenta()">
+                </div>
+                
+                <h2 style="margin-top:15px; font-size:1rem;">Componentes Usados</h2>
+                <div class="grid-3">
+                    <select id="v-comp-select"></select>
+                    <input type="number" id="v-comp-qty" placeholder="Cant.">
+                    <button onclick="agregarComponenteVenta()" class="btn-secondary">+</button>
+                </div>
+                <ul id="v-comp-lista" style="list-style:none; font-size:0.9rem; margin-top:10px; color:#aaa;"></ul>
+
+                <div class="totales" id="v-totales"></div>
+                <button onclick="guardarVenta()" style="margin-top:15px;">Guardar Venta</button>
+            </div>
+            <h2>Historial de Ventas</h2>
+            <div id="lista-ventas"></div>
+        </div>
+
+        <!-- VISTA: PEDIDOS -->
+        <div id="view-pedidos" class="view">
+            <div class="card">
+                <h2>Nuevo Pedido</h2>
+                <input type="text" id="p-nombre" placeholder="Nombre del Cliente">
+                <input type="tel" id="p-tel" placeholder="Teléfono">
+                <button onclick="guardarPedido()">Agregar Pedido</button>
+            </div>
+            <h2>Lista de Pedidos</h2>
+            <div id="lista-pedidos"></div>
+        </div>
+
+        <!-- VISTA: COMPONENTES -->
+        <div id="view-componentes" class="view">
+            <div class="card">
+                <h2>Agregar / Editar Componente</h2>
+                <input type="text" id="c-nombre" placeholder="Nombre (Ej. LED, BMS)">
+                <input type="number" id="c-precio" placeholder="Precio de Compra">
+                <button onclick="guardarComponente()">Guardar Componente</button>
+            </div>
+            <h2>Catálogo de Componentes</h2>
+            <div id="lista-componentes"></div>
+        </div>
+
+        <!-- VISTA: ESTADÍSTICAS -->
+        <div id="view-stats" class="view">
+            <div class="card">
+                <h2>Resumen General</h2>
+                <div class="totales" id="stats-content"></div>
+            </div>
+            <div class="card">
+                <h2>Copia de Seguridad</h2>
+                <button onclick="exportarDatos()" style="margin-bottom:10px;">Exportar Datos (Descargar)</button>
+                <input type="file" id="import-file" accept=".json" onchange="importarDatos(event)" style="display:none;">
+                <button onclick="document.getElementById('import-file').click()" class="btn-secondary">Importar Datos (Subir)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="nav">
+        <div class="nav-item active" onclick="cambiarVista('ventas', this)"><span>💸</span>Ventas</div>
+        <div class="nav-item" onclick="cambiarVista('pedidos', this)"><span>📞</span>Pedidos</div>
+        <div class="nav-item" onclick="cambiarVista('componentes', this)"><span>⚙️</span>Componentes</div>
+        <div class="nav-item" onclick="cambiarVista('stats', this)"><span>📊</span>Stats</div>
+    </div>
+
+    <script>
+        let state = { componentes: [], ventas: [], pedidos: [] };
+
+        function init() {
+            const saved = localStorage.getItem('lucesitas_data');
+            if (saved) { state = JSON.parse(saved); }
+            actualizarSelectComponentes();
+            renderizarTodo();
+        }
+
+        function guardarEstado() {
+            localStorage.setItem('lucesitas_data', JSON.stringify(state));
+            renderizarTodo();
+        }
+
+        function cambiarVista(vistaId, element) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('view-' + vistaId).classList.add('active');
+            element.classList.add('active');
+        }
+
+        function guardarComponente() {
+            const nombre = document.getElementById('c-nombre').value.trim();
+            const precio = parseFloat(document.getElementById('c-precio').value);
+            if (!nombre || isNaN(precio)) return alert('Llena todos los campos');
+            const existente = state.componentes.find(c => c.nombre.toLowerCase() === nombre.toLowerCase());
+            if (existente) { existente.precio = precio; } else { state.componentes.push({ id: Date.now(), nombre, precio }); }
+            document.getElementById('c-nombre').value = ''; document.getElementById('c-precio').value = '';
+            guardarEstado(); actualizarSelectComponentes();
+        }
+
+        function eliminarComponente(id) {
+            if(confirm('¿Borrar componente?')) { state.componentes = state.componentes.filter(c => c.id !== id); guardarEstado(); actualizarSelectComponentes(); }
+        }
+
+        function actualizarSelectComponentes() {
+            const select = document.getElementById('v-comp-select');
+            select.innerHTML = '<option value="">Componente...</option>';
+            state.componentes.forEach(c => { select.innerHTML += `<option value="${c.id}">${c.nombre} ($${c.precio})</option>`; });
+        }
+
+        let ventaActualComponentes = [];
+
+        function agregarComponenteVenta() {
+            const id = parseInt(document.getElementById('v-comp-select').value);
+            const qty = parseInt(document.getElementById('v-comp-qty').value);
+            if (!id || isNaN(qty) || qty <= 0) return alert('Selecciona componente y cantidad');
+            const comp = state.componentes.find(c => c.id === id);
+            ventaActualComponentes.push({ id: comp.id, nombre: comp.nombre, precio: comp.precio, qty });
+            document.getElementById('v-comp-qty').value = '';
+            renderVentaComponentes(); calcularVenta();
+        }
+
+        function renderVentaComponentes() {
+            const lista = document.getElementById('v-comp-lista'); lista.innerHTML = '';
+            ventaActualComponentes.forEach((c, index) => {
+                lista.innerHTML += `<li>${c.qty} x ${c.nombre} ($${c.precio}) = $${c.qty * c.precio} <button onclick="quitarComponenteVenta(${index})" style="width:auto; padding:2px 8px; display:inline; background:var(--danger); color:white; font-size:0.7rem;">X</button></li>`;
+            });
+        }
+
+        function quitarComponenteVenta(index) { ventaActualComponentes.splice(index, 1); renderVentaComponentes(); calcularVenta(); }
+
+        function redondearDiezmo(num) { return Math.ceil(num * 0.1 / 10) * 10; }
+
+        function calcularVenta() {
+            const qtyModulos = parseInt(document.getElementById('v-cantidad').value) || 0;
+            const precioUnidad = parseFloat(document.getElementById('v-precio').value) || 0;
+            const inversion = ventaActualComponentes.reduce((sum, c) => sum + (c.precio * c.qty), 0);
+            const totalVenta = qtyModulos * precioUnidad;
+            const ganancia = totalVenta - inversion;
+            const margen = ganancia - inversion;
+            const diezmo = redondearDiezmo(ganancia);
+            document.getElementById('v-totales').innerHTML = `
+                <p><span>Inversión:</span> <span>$${inversion}</span></p>
+                <p><span>Total Venta:</span> <span>$${totalVenta}</span></p>
+                <p><span>Ganancia:</span> <span>$${ganancia}</span></p>
+                <p><span>Margen:</span> <span>$${margen}</span></p>
+                <p style="color:var(--neon); font-weight:bold;"><span>Diezmo (10%):</span> <span>$${diezmo}</span></p>
+            `;
+            return { inversion, totalVenta, ganancia, margen, diezmo };
+        }
+
+        function guardarVenta() {
+            const cliente = document.getElementById('v-cliente').value.trim();
+            const qtyModulos = parseInt(document.getElementById('v-cantidad').value);
+            const precioUnidad = parseFloat(document.getElementById('v-precio').value);
+            if (!cliente || isNaN(qtyModulos) || isNaN(precioUnidad) || ventaActualComponentes.length === 0) { return alert('Llena los datos del cliente, cantidad, precio y al menos un componente.'); }
+            const calculos = calcularVenta();
+            const nuevaVenta = { id: Date.now(), fecha: new Date().toLocaleDateString(), cliente, qtyModulos, precioUnidad, componentes: [...ventaActualComponentes], ...calculos, diezmoPagado: false };
+            state.ventas.unshift(nuevaVenta);
+            document.getElementById('v-cliente').value = ''; document.getElementById('v-cantidad').value = '';
+            document.getElementById('v-precio').value = precioUnidad; 
+            ventaActualComponentes = []; renderVentaComponentes(); calcularVenta();
+            guardarEstado(); alert('Venta guardada con éxito');
+        }
+
+        function toggleDiezmo(id) {
+            const venta = state.ventas.find(v => v.id === id);
+            if (venta) { venta.diezmoPagado = !venta.diezmoPagado; guardarEstado(); }
+        }
+
+        function guardarPedido() {
+            const nombre = document.getElementById('p-nombre').value.trim();
+            const tel = document.getElementById('p-tel').value.trim();
+            if (!nombre || !tel) return alert('Llena nombre y teléfono');
+            state.pedidos.unshift({ id: Date.now(), nombre, tel, estado: 'Sin confirmar' });
+            document.getElementById('p-nombre').value = ''; document.getElementById('p-tel').value = '';
+            guardarEstado();
+        }
+
+        function cambiarEstadoPedido(id, nuevoEstado) {
+            const pedido = state.pedidos.find(p => p.id === id);
+            if (pedido) { pedido.estado = nuevoEstado; guardarEstado(); }
+        }
+
+        function eliminarPedido(id) {
+            if(confirm('¿Eliminar pedido?')) { state.pedidos = state.pedidos.filter(p => p.id !== id); guardarEstado(); }
+        }
+
+        function renderizarTodo() {
+            document.getElementById('lista-componentes').innerHTML = state.componentes.map(c => `
+                <div class="list-item">
+                    <span>${c.nombre} - $${c.precio}</span>
+                    <button class="btn-danger" style="width:auto; padding:5px 10px;" onclick="eliminarComponente(${c.id})">X</button>
+                </div>
+            `).join('');
+
+            document.getElementById('lista-ventas').innerHTML = state.ventas.map(v => `
+                <div class="card" style="margin-bottom:10px; padding:10px;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
+                        <strong>${v.cliente}</strong>
+                        <span style="font-size:0.8rem; color:#888;">${v.fecha}</span>
+                    </div>
+                    <div style="font-size:0.9rem; margin-bottom:5px;">${v.qtyModulos} módulos a $${v.precioUnidad} = $${v.totalVenta}</div>
+                    <div style="font-size:0.8rem; color:#aaa; margin-bottom:5px;">Costo: $${v.inversion} | Ganancia: $${v.ganancia}</div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px;">
+                        <span>Diezmo: $${v.diezmo}</span>
+                        <button class="${v.diezmoPagado ? 'bg-paid' : 'bg-pending'} badge" style="border:none;" onclick="toggleDiezmo(${v.id})">${v.diezmoPagado ? 'PAGADO' : 'PENDIENTE'}</button>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('lista-pedidos').innerHTML = state.pedidos.map(p => `
+                <div class="card" style="margin-bottom:10px; padding:10px;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong>${p.nombre}</strong>
+                        <span style="color:var(--neon);">${p.tel}</span>
+                    </div>
+                    <select onchange="cambiarEstadoPedido(${p.id}, this.value)" style="margin-top:10px; margin-bottom:5px; padding:5px;">
+                        <option ${p.estado==='Sin confirmar'?'selected':''}>Sin confirmar</option>
+                        <option ${p.estado==='En espera'?'selected':''}>En espera</option>
+                        <option ${p.estado==='Confirmado'?'selected':''}>Confirmado</option>
+                        <option ${p.estado==='Entregado'?'selected':''}>Entregado</option>
+                    </select>
+                    <button class="btn-danger" style="padding:5px; font-size:0.8rem;" onclick="eliminarPedido(${p.id})">Eliminar</button>
+                </div>
+            `).join('');
+
+            const totalVentas = state.ventas.reduce((sum, v) => sum + v.totalVenta, 0);
+            const totalGanancia = state.ventas.reduce((sum, v) => sum + v.ganancia, 0);
+            const totalDiezmoPendiente = state.ventas.filter(v => !v.diezmoPagado).reduce((sum, v) => sum + v.diezmo, 0);
+            const totalModulos = state.ventas.reduce((sum, v) => sum + v.qtyModulos, 0);
+
+            document.getElementById('stats-content').innerHTML = `
+                <p><span>Dinero en Ventas:</span> <span>$${totalVentas}</span></p>
+                <p><span>Ganancia Total:</span> <span>$${totalGanancia}</span></p>
+                <p><span>Módulos Vendidos:</span> <span>${totalModulos}</span></p>
+                <p style="color:var(--pending); font-weight:bold;"><span>Diezmo Pendiente:</span> <span>$${totalDiezmoPendiente}</span></p>
+            `;
+        }
+
+        function exportarDatos() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr);
+            dlAnchorElem.setAttribute("download", "lucesitas_backup.json");
+            dlAnchorElem.click();
+        }
+
+        function importarDatos(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if(confirm('¿Sobrescribir datos actuales con este archivo?')) {
+                        state = imported; guardarEstado(); actualizarSelectComponentes(); alert('Datos importados con éxito');
+                    }
+                } catch (err) { alert('Error al leer el archivo'); }
+            };
+            reader.readAsText(file);
+        }
+
+        init();
+    </script>
+</body>
+</html>
