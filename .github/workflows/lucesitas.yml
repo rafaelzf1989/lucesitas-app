@@ -9,35 +9,55 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+
     - name: Configurar Node.js
       uses: actions/setup-node@v4
       with:
         node-version: 18
+
     - name: Instalar Capacitor
       run: |
         npm init -y
         npm install @capacitor/core @capacitor/cli @capacitor/android
+
     - name: Inicializar Capacitor
       run: npx cap init Lucesitas com.lucesitas.app --web-dir=lucesitas
+
     - name: Agregar Plataforma Android
       run: npx cap add android
+
     - name: Copiar Web a Android
       run: npx cap copy android
+
     - name: Configurar Java 21 (Temurin)
       uses: actions/setup-java@v4
       with:
         distribution: 'temurin'
         java-version: '21'
+
+    # Limpiar la caché de Gradle ANTES de compilar
     - name: Limpiar caché de Gradle
       run: |
-        cd android
-        ./gradlew clean
         rm -rf ~/.gradle/caches
+        rm -rf ~/.gradle/wrapper
+
+    # Actualizar el wrapper de Gradle a una versión compatible con Java 21
+    - name: Actualizar Gradle Wrapper a 8.10.2
+      run: |
+        cd android
+        ./gradlew wrapper --gradle-version 8.10.2
+
+    # Añadir regla para que Jetifier ignore bcprov-jdk18on
+    - name: Configurar Jetifier
+      run: |
+        echo "android.jetifier.blacklist=bcprov-jdk18on" >> android/gradle.properties
+
     - name: Compilar APK
       run: |
         cd android
         chmod +x gradlew
         ./gradlew assembleDebug
+
     - name: Subir APK
       uses: actions/upload-artifact@v4
       with:
