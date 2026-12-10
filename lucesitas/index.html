@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lucesitas</title>
     <style>
-        :root { --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; --neon: #00ffcc; --danger: #ff4444; --pending: #ffbb33; }
+        :root { --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; --neon: #00ffcc; --danger: #ff4444; --pending: #ffbb33; --blue: #3399ff; }
         * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
         body { background: var(--bg); color: var(--text); padding-bottom: 60px; }
         h2 { color: var(--neon); font-size: 1.2rem; margin-bottom: 10px; }
@@ -18,6 +18,7 @@
         button:active { transform: scale(0.95); }
         .btn-danger { background: var(--danger); color: white; }
         .btn-secondary { background: #444; color: white; }
+        .btn-blue { background: var(--blue); color: white; }
         .nav { position: fixed; bottom: 0; left: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 10px 0; border-top: 1px solid #333; z-index: 100; }
         .nav-item { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: #888; cursor: pointer; }
         .nav-item.active { color: var(--neon); }
@@ -30,41 +31,42 @@
         .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
         .totales { background: #111; border: 1px solid var(--neon); padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.9rem; }
         .totales p { display: flex; justify-content: space-between; margin: 4px 0; }
-        .badge { padding: 3px 6px; border-radius: 3px; font-size: 0.7rem; font-weight: bold; }
+        .badge { padding: 3px 6px; border-radius: 3px; font-size: 0.7rem; font-weight: bold; text-align: center; display: inline-block; }
         .bg-pending { background: var(--pending); color: #000; }
         .bg-paid { background: var(--neon); color: #000; }
+        .flex-btns { display: flex; gap: 5px; margin-top: 10px; }
+        .flex-btns button { padding: 5px; font-size: 0.8rem; margin: 0; }
+        .alerta { background: #332200; color: var(--pending); padding: 10px; border-radius: 5px; margin-bottom: 10px; font-size: 0.9rem; display: none; }
     </style>
 </head>
 <body>
     <div class="header">Lucesitas</div>
-    
     <div class="container">
-        <!-- VISTA: VENTAS -->
         <div id="view-ventas" class="view active">
             <div class="card">
-                <h2>Nueva Venta</h2>
+                <h2 id="v-titulo-form">Nueva Venta</h2>
+                <div id="v-alerta-pedido" class="alerta">Venta desde pedido de: <span id="v-alerta-nombre"></span></div>
                 <input type="text" id="v-cliente" placeholder="Nombre del Cliente">
                 <div class="grid-2">
-                    <input type="number" id="v-cantidad" placeholder="Cant. Módulos" oninput="calcularVenta()">
+                    <input type="number" id="v-cantidad" placeholder="Cant. Módulos" oninput="actualizarComponentesPorDefecto()">
                     <input type="number" id="v-precio" placeholder="Precio por Módulo" oninput="calcularVenta()">
                 </div>
-                
-                <h2 style="margin-top:15px; font-size:1rem;">Componentes Usados</h2>
+                <h2 style="margin-top:15px; font-size:1rem;">Componentes de la Venta</h2>
                 <div class="grid-3">
                     <select id="v-comp-select"></select>
-                    <input type="number" id="v-comp-qty" placeholder="Cant.">
+                    <input type="number" id="v-comp-qty" placeholder="Cant. extra">
                     <button onclick="agregarComponenteVenta()" class="btn-secondary">+</button>
                 </div>
-                <ul id="v-comp-lista" style="list-style:none; font-size:0.9rem; margin-top:10px; color:#aaa;"></ul>
-
+                <ul id="v-comp-lista" style="list-style:none; font-size:0.9rem; margin-top:10px; color:#ccc;"></ul>
                 <div class="totales" id="v-totales"></div>
-                <button onclick="guardarVenta()" style="margin-top:15px;">Guardar Venta</button>
+                <div class="flex-btns">
+                    <button id="btn-guardar-venta" onclick="guardarVenta()" style="flex:2;">Guardar Venta</button>
+                    <button id="btn-cancelar-edicion" onclick="cancelarEdicion()" class="btn-secondary" style="flex:1; display:none;">Cancelar</button>
+                </div>
             </div>
             <h2>Historial de Ventas</h2>
             <div id="lista-ventas"></div>
         </div>
-
-        <!-- VISTA: PEDIDOS -->
         <div id="view-pedidos" class="view">
             <div class="card">
                 <h2>Nuevo Pedido</h2>
@@ -72,11 +74,20 @@
                 <input type="tel" id="p-tel" placeholder="Teléfono">
                 <button onclick="guardarPedido()">Agregar Pedido</button>
             </div>
+            <div class="card">
+                <h2>Filtros</h2>
+                <input type="text" id="filtro-texto" placeholder="Buscar por nombre o teléfono..." oninput="renderizarPedidos()">
+                <select id="filtro-estado" onchange="renderizarPedidos()">
+                    <option value="Todos">Todos los estados</option>
+                    <option value="Sin confirmar">Sin confirmar</option>
+                    <option value="En espera">En espera</option>
+                    <option value="Confirmado">Confirmado</option>
+                    <option value="Entregado">Entregado</option>
+                </select>
+            </div>
             <h2>Lista de Pedidos</h2>
             <div id="lista-pedidos"></div>
         </div>
-
-        <!-- VISTA: COMPONENTES -->
         <div id="view-componentes" class="view">
             <div class="card">
                 <h2>Agregar / Editar Componente</h2>
@@ -87,8 +98,6 @@
             <h2>Catálogo de Componentes</h2>
             <div id="lista-componentes"></div>
         </div>
-
-        <!-- VISTA: ESTADÍSTICAS -->
         <div id="view-stats" class="view">
             <div class="card">
                 <h2>Resumen General</h2>
@@ -102,34 +111,40 @@
             </div>
         </div>
     </div>
-
     <div class="nav">
         <div class="nav-item active" onclick="cambiarVista('ventas', this)"><span>💸</span>Ventas</div>
         <div class="nav-item" onclick="cambiarVista('pedidos', this)"><span>📞</span>Pedidos</div>
         <div class="nav-item" onclick="cambiarVista('componentes', this)"><span>⚙️</span>Componentes</div>
         <div class="nav-item" onclick="cambiarVista('stats', this)"><span>📊</span>Stats</div>
     </div>
-
     <script>
+        const MODELO_BASE = [
+            { nombre: 'BMS', qty: 1 }, { nombre: 'Interruptor', qty: 1 }, { nombre: 'LED', qty: 6 },
+            { nombre: 'Baterías', qty: 4 }, { nombre: 'Cables', qty: 12 }, { nombre: 'Pegamento', qty: 1 },
+            { nombre: 'Teipe', qty: 1 }, { nombre: 'Clavos', qty: 10 }
+        ];
         let state = { componentes: [], ventas: [], pedidos: [] };
+        let ventaActualComponentes = [];
+        let ventaEnEdicionId = null;
+        let pedidoSeleccionadoId = null;
 
         function init() {
             const saved = localStorage.getItem('lucesitas_data');
-            if (saved) { state = JSON.parse(saved); }
-            actualizarSelectComponentes();
-            renderizarTodo();
+            if (saved) { state = JSON.parse(saved); } 
+            else {
+                MODELO_BASE.forEach((item, index) => { state.componentes.push({ id: Date.now() + index, nombre: item.nombre, precio: 0 }); });
+                guardarEstado();
+            }
+            actualizarSelectComponentes(); renderizarTodo();
         }
-
-        function guardarEstado() {
-            localStorage.setItem('lucesitas_data', JSON.stringify(state));
-            renderizarTodo();
-        }
-
+        function guardarEstado() { localStorage.setItem('lucesitas_data', JSON.stringify(state)); }
+        
         function cambiarVista(vistaId, element) {
+            if (ventaEnEdicionId && vistaId !== 'ventas') { cancelarEdicion(); }
             document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
             document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
             document.getElementById('view-' + vistaId).classList.add('active');
-            element.classList.add('active');
+            if(element) element.classList.add('active');
         }
 
         function guardarComponente() {
@@ -139,42 +154,55 @@
             const existente = state.componentes.find(c => c.nombre.toLowerCase() === nombre.toLowerCase());
             if (existente) { existente.precio = precio; } else { state.componentes.push({ id: Date.now(), nombre, precio }); }
             document.getElementById('c-nombre').value = ''; document.getElementById('c-precio').value = '';
-            guardarEstado(); actualizarSelectComponentes();
+            guardarEstado(); actualizarSelectComponentes(); renderizarTodo();
         }
-
         function eliminarComponente(id) {
-            if(confirm('¿Borrar componente?')) { state.componentes = state.componentes.filter(c => c.id !== id); guardarEstado(); actualizarSelectComponentes(); }
+            if(confirm('¿Borrar componente?')) { state.componentes = state.componentes.filter(c => c.id !== id); guardarEstado(); actualizarSelectComponentes(); renderizarTodo(); }
         }
-
         function actualizarSelectComponentes() {
             const select = document.getElementById('v-comp-select');
             select.innerHTML = '<option value="">Componente...</option>';
-            state.componentes.forEach(c => { select.innerHTML += `<option value="${c.id}">${c.nombre} ($${c.precio})</option>`; });
+            state.componentes.forEach(c => { select.innerHTML += `<option value="${c.id}">${c.nombre}</option>`; });
         }
 
-        let ventaActualComponentes = [];
+        function actualizarComponentesPorDefecto() {
+            if (ventaEnEdicionId) return;
+            const qtyModulos = parseInt(document.getElementById('v-cantidad').value) || 0;
+            if (qtyModulos <= 0) { ventaActualComponentes = []; renderVentaComponentes(); calcularVenta(); return; }
+            ventaActualComponentes = [];
+            MODELO_BASE.forEach(item => {
+                const comp = state.componentes.find(c => c.nombre.toLowerCase() === item.nombre.toLowerCase());
+                if (comp) { ventaActualComponentes.push({ id: comp.id, nombre: comp.nombre, precio: comp.precio, qty: item.qty * qtyModulos }); } 
+                else {
+                    const nuevoId = Date.now() + Math.random();
+                    state.componentes.push({id: nuevoId, nombre: item.nombre, precio: 0});
+                    ventaActualComponentes.push({ id: nuevoId, nombre: item.nombre, precio: 0, qty: item.qty * qtyModulos });
+                }
+            });
+            guardarEstado(); actualizarSelectComponentes(); renderVentaComponentes(); calcularVenta();
+        }
 
         function agregarComponenteVenta() {
             const id = parseInt(document.getElementById('v-comp-select').value);
             const qty = parseInt(document.getElementById('v-comp-qty').value);
             if (!id || isNaN(qty) || qty <= 0) return alert('Selecciona componente y cantidad');
             const comp = state.componentes.find(c => c.id === id);
-            ventaActualComponentes.push({ id: comp.id, nombre: comp.nombre, precio: comp.precio, qty });
-            document.getElementById('v-comp-qty').value = '';
-            renderVentaComponentes(); calcularVenta();
+            const existente = ventaActualComponentes.find(c => c.id === id);
+            if (existente) { existente.qty += qty; } else { ventaActualComponentes.push({ id: comp.id, nombre: comp.nombre, precio: comp.precio, qty }); }
+            document.getElementById('v-comp-qty').value = ''; renderVentaComponentes(); calcularVenta();
         }
 
         function renderVentaComponentes() {
             const lista = document.getElementById('v-comp-lista'); lista.innerHTML = '';
             ventaActualComponentes.forEach((c, index) => {
-                lista.innerHTML += `<li>${c.qty} x ${c.nombre} ($${c.precio}) = $${c.qty * c.precio} <button onclick="quitarComponenteVenta(${index})" style="width:auto; padding:2px 8px; display:inline; background:var(--danger); color:white; font-size:0.7rem;">X</button></li>`;
+                lista.innerHTML += `<li style="display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #333;">
+                    <span>${c.qty} x ${c.nombre}</span>
+                    <button onclick="quitarComponenteVenta(${index})" style="width:auto; padding:2px 8px; background:var(--danger); color:white; font-size:0.7rem;">X</button>
+                </li>`;
             });
         }
-
         function quitarComponenteVenta(index) { ventaActualComponentes.splice(index, 1); renderVentaComponentes(); calcularVenta(); }
-
         function redondearDiezmo(num) { return Math.ceil(num * 0.1 / 10) * 10; }
-
         function calcularVenta() {
             const qtyModulos = parseInt(document.getElementById('v-cantidad').value) || 0;
             const precioUnidad = parseFloat(document.getElementById('v-precio').value) || 0;
@@ -188,8 +216,7 @@
                 <p><span>Total Venta:</span> <span>$${totalVenta}</span></p>
                 <p><span>Ganancia:</span> <span>$${ganancia}</span></p>
                 <p><span>Margen:</span> <span>$${margen}</span></p>
-                <p style="color:var(--neon); font-weight:bold;"><span>Diezmo (10%):</span> <span>$${diezmo}</span></p>
-            `;
+                <p style="color:var(--neon); font-weight:bold;"><span>Diezmo (10%):</span> <span>$${diezmo}</span></p>`;
             return { inversion, totalVenta, ganancia, margen, diezmo };
         }
 
@@ -199,111 +226,120 @@
             const precioUnidad = parseFloat(document.getElementById('v-precio').value);
             if (!cliente || isNaN(qtyModulos) || isNaN(precioUnidad) || ventaActualComponentes.length === 0) { return alert('Llena los datos del cliente, cantidad, precio y al menos un componente.'); }
             const calculos = calcularVenta();
-            const nuevaVenta = { id: Date.now(), fecha: new Date().toLocaleDateString(), cliente, qtyModulos, precioUnidad, componentes: [...ventaActualComponentes], ...calculos, diezmoPagado: false };
-            state.ventas.unshift(nuevaVenta);
-            document.getElementById('v-cliente').value = ''; document.getElementById('v-cantidad').value = '';
-            document.getElementById('v-precio').value = precioUnidad; 
-            ventaActualComponentes = []; renderVentaComponentes(); calcularVenta();
-            guardarEstado(); alert('Venta guardada con éxito');
+            if (ventaEnEdicionId) {
+                const venta = state.ventas.find(v => v.id === ventaEnEdicionId);
+                Object.assign(venta, { cliente, qtyModulos, precioUnidad, componentes: [...ventaActualComponentes], ...calculos });
+                alert('Venta actualizada');
+            } else {
+                const nuevaVenta = { id: Date.now(), fecha: new Date().toLocaleDateString(), cliente, qtyModulos, precioUnidad, componentes: [...ventaActualComponentes], ...calculos, diezmoPagado: false };
+                state.ventas.unshift(nuevaVenta);
+                if (pedidoSeleccionadoId) { const pedido = state.pedidos.find(p => p.id === pedidoSeleccionadoId); if (pedido) pedido.estado = 'Entregado'; }
+                alert('Venta guardada con éxito');
+            }
+            cancelarEdicion(); document.getElementById('v-precio').value = precioUnidad; guardarEstado(); renderizarTodo();
         }
 
-        function toggleDiezmo(id) {
-            const venta = state.ventas.find(v => v.id === id);
-            if (venta) { venta.diezmoPagado = !venta.diezmoPagado; guardarEstado(); }
+        function editarVenta(id) {
+            const venta = state.ventas.find(v => v.id === id); if (!venta) return;
+            ventaEnEdicionId = id;
+            document.getElementById('v-titulo-form').innerText = 'Editando Venta';
+            document.getElementById('btn-guardar-venta').innerText = 'Actualizar Venta';
+            document.getElementById('btn-cancelar-edicion').style.display = 'block';
+            document.getElementById('v-cliente').value = venta.cliente;
+            document.getElementById('v-cantidad').value = venta.qtyModulos;
+            document.getElementById('v-precio').value = venta.precioUnidad;
+            ventaActualComponentes = [...venta.componentes];
+            renderVentaComponentes(); calcularVenta(); window.scrollTo(0,0);
         }
+
+        function cancelarEdicion() {
+            ventaEnEdicionId = null; pedidoSeleccionadoId = null;
+            document.getElementById('v-titulo-form').innerText = 'Nueva Venta';
+            document.getElementById('btn-guardar-venta').innerText = 'Guardar Venta';
+            document.getElementById('btn-cancelar-edicion').style.display = 'none';
+            document.getElementById('v-alerta-pedido').style.display = 'none';
+            document.getElementById('v-cliente').value = ''; document.getElementById('v-cantidad').value = '';
+            ventaActualComponentes = []; renderVentaComponentes(); calcularVenta();
+        }
+
+        function eliminarVenta(id) { if(confirm('¿Seguro que deseas eliminar esta venta del historial?')) { state.ventas = state.ventas.filter(v => v.id !== id); guardarEstado(); renderizarTodo(); } }
+        function toggleDiezmo(id) { const venta = state.ventas.find(v => v.id === id); if (venta) { venta.diezmoPagado = !venta.diezmoPagado; guardarEstado(); renderizarTodo(); } }
 
         function guardarPedido() {
-            const nombre = document.getElementById('p-nombre').value.trim();
-            const tel = document.getElementById('p-tel').value.trim();
+            const nombre = document.getElementById('p-nombre').value.trim(); const tel = document.getElementById('p-tel').value.trim();
             if (!nombre || !tel) return alert('Llena nombre y teléfono');
             state.pedidos.unshift({ id: Date.now(), nombre, tel, estado: 'Sin confirmar' });
             document.getElementById('p-nombre').value = ''; document.getElementById('p-tel').value = '';
-            guardarEstado();
+            guardarEstado(); renderizarTodo();
+        }
+        function cambiarEstadoPedido(id, nuevoEstado) { const pedido = state.pedidos.find(p => p.id === id); if (pedido) { pedido.estado = nuevoEstado; guardarEstado(); renderizarTodo(); } }
+        function eliminarPedido(id) { if(confirm('¿Eliminar pedido?')) { state.pedidos = state.pedidos.filter(p => p.id !== id); guardarEstado(); renderizarTodo(); } }
+        
+        function venderDesdePedido(id) {
+            const pedido = state.pedidos.find(p => p.id === id); if (!pedido) return;
+            cancelarEdicion(); pedidoSeleccionadoId = id;
+            document.getElementById('v-cliente').value = pedido.nombre;
+            document.getElementById('v-alerta-nombre').innerText = pedido.nombre;
+            document.getElementById('v-alerta-pedido').style.display = 'block';
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('view-ventas').classList.add('active');
+            document.querySelectorAll('.nav-item')[0].classList.add('active');
         }
 
-        function cambiarEstadoPedido(id, nuevoEstado) {
-            const pedido = state.pedidos.find(p => p.id === id);
-            if (pedido) { pedido.estado = nuevoEstado; guardarEstado(); }
-        }
-
-        function eliminarPedido(id) {
-            if(confirm('¿Eliminar pedido?')) { state.pedidos = state.pedidos.filter(p => p.id !== id); guardarEstado(); }
-        }
-
-        function renderizarTodo() {
+        function renderizarTodo() { renderizarComponentes(); renderizarVentas(); renderizarPedidos(); renderizarStats(); }
+        function renderizarComponentes() {
             document.getElementById('lista-componentes').innerHTML = state.componentes.map(c => `
-                <div class="list-item">
-                    <span>${c.nombre} - $${c.precio}</span>
-                    <button class="btn-danger" style="width:auto; padding:5px 10px;" onclick="eliminarComponente(${c.id})">X</button>
-                </div>
-            `).join('');
-
+                <div class="list-item"><span>${c.nombre} - $${c.precio}</span><button class="btn-danger" style="width:auto; padding:5px 10px;" onclick="eliminarComponente(${c.id})">X</button></div>`).join('');
+        }
+        function renderizarVentas() {
             document.getElementById('lista-ventas').innerHTML = state.ventas.map(v => `
-                <div class="card" style="margin-bottom:10px; padding:10px;">
-                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;">
-                        <strong>${v.cliente}</strong>
-                        <span style="font-size:0.8rem; color:#888;">${v.fecha}</span>
-                    </div>
+                <div class="card" style="margin-bottom:10px; padding:10px; border-left: 3px solid ${v.diezmoPagado ? 'var(--neon)' : 'var(--pending)'}">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><strong>${v.cliente}</strong><span style="font-size:0.8rem; color:#888;">${v.fecha}</span></div>
                     <div style="font-size:0.9rem; margin-bottom:5px;">${v.qtyModulos} módulos a $${v.precioUnidad} = $${v.totalVenta}</div>
                     <div style="font-size:0.8rem; color:#aaa; margin-bottom:5px;">Costo: $${v.inversion} | Ganancia: $${v.ganancia}</div>
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:5px;">
                         <span>Diezmo: $${v.diezmo}</span>
-                        <button class="${v.diezmoPagado ? 'bg-paid' : 'bg-pending'} badge" style="border:none;" onclick="toggleDiezmo(${v.id})">${v.diezmoPagado ? 'PAGADO' : 'PENDIENTE'}</button>
+                        <button class="${v.diezmoPagado ? 'bg-paid' : 'bg-pending'} badge" style="border:none; width:auto; padding:5px 10px;" onclick="toggleDiezmo(${v.id})">${v.diezmoPagado ? 'PAGADO' : 'PENDIENTE'}</button>
                     </div>
-                </div>
-            `).join('');
-
-            document.getElementById('lista-pedidos').innerHTML = state.pedidos.map(p => `
+                    <div class="flex-btns"><button class="btn-blue" onclick="editarVenta(${v.id})">Editar</button><button class="btn-danger" onclick="eliminarVenta(${v.id})">Eliminar</button></div>
+                </div>`).join('');
+        }
+        function renderizarPedidos() {
+            const filtroTexto = document.getElementById('filtro-texto').value.toLowerCase(); const filtroEstado = document.getElementById('filtro-estado').value;
+            let pedidosFiltrados = state.pedidos.filter(p => {
+                const matchTexto = p.nombre.toLowerCase().includes(filtroTexto) || p.tel.includes(filtroTexto);
+                const matchEstado = filtroEstado === 'Todos' || p.estado === filtroEstado;
+                return matchTexto && matchEstado;
+            });
+            document.getElementById('lista-pedidos').innerHTML = pedidosFiltrados.map(p => `
                 <div class="card" style="margin-bottom:10px; padding:10px;">
-                    <div style="display:flex; justify-content:space-between;">
-                        <strong>${p.nombre}</strong>
-                        <span style="color:var(--neon);">${p.tel}</span>
-                    </div>
+                    <div style="display:flex; justify-content:space-between;"><strong>${p.nombre}</strong><span style="color:var(--neon);">${p.tel}</span></div>
                     <select onchange="cambiarEstadoPedido(${p.id}, this.value)" style="margin-top:10px; margin-bottom:5px; padding:5px;">
-                        <option ${p.estado==='Sin confirmar'?'selected':''}>Sin confirmar</option>
-                        <option ${p.estado==='En espera'?'selected':''}>En espera</option>
-                        <option ${p.estado==='Confirmado'?'selected':''}>Confirmado</option>
-                        <option ${p.estado==='Entregado'?'selected':''}>Entregado</option>
+                        <option ${p.estado==='Sin confirmar'?'selected':''}>Sin confirmar</option><option ${p.estado==='En espera'?'selected':''}>En espera</option><option ${p.estado==='Confirmado'?'selected':''}>Confirmado</option><option ${p.estado==='Entregado'?'selected':''}>Entregado</option>
                     </select>
-                    <button class="btn-danger" style="padding:5px; font-size:0.8rem;" onclick="eliminarPedido(${p.id})">Eliminar</button>
-                </div>
-            `).join('');
-
-            const totalVentas = state.ventas.reduce((sum, v) => sum + v.totalVenta, 0);
-            const totalGanancia = state.ventas.reduce((sum, v) => sum + v.ganancia, 0);
-            const totalDiezmoPendiente = state.ventas.filter(v => !v.diezmoPagado).reduce((sum, v) => sum + v.diezmo, 0);
-            const totalModulos = state.ventas.reduce((sum, v) => sum + v.qtyModulos, 0);
-
+                    <div class="flex-btns"><button class="btn-blue" onclick="venderDesdePedido(${p.id})">Vender</button><button class="btn-danger" onclick="eliminarPedido(${p.id})">Eliminar</button></div>
+                </div>`).join('');
+            if(pedidosFiltrados.length === 0) document.getElementById('lista-pedidos').innerHTML = '<p style="text-align:center; color:#666;">No hay pedidos que coincidan.</p>';
+        }
+        function renderizarStats() {
+            const totalVentas = state.ventas.reduce((sum, v) => sum + v.totalVenta, 0); const totalGanancia = state.ventas.reduce((sum, v) => sum + v.ganancia, 0);
+            const totalDiezmoPendiente = state.ventas.filter(v => !v.diezmoPagado).reduce((sum, v) => sum + v.diezmo, 0); const totalModulos = state.ventas.reduce((sum, v) => sum + v.qtyModulos, 0);
             document.getElementById('stats-content').innerHTML = `
-                <p><span>Dinero en Ventas:</span> <span>$${totalVentas}</span></p>
-                <p><span>Ganancia Total:</span> <span>$${totalGanancia}</span></p>
-                <p><span>Módulos Vendidos:</span> <span>${totalModulos}</span></p>
-                <p style="color:var(--pending); font-weight:bold;"><span>Diezmo Pendiente:</span> <span>$${totalDiezmoPendiente}</span></p>
-            `;
+                <p><span>Dinero en Ventas:</span> <span>$${totalVentas}</span></p><p><span>Ganancia Total:</span> <span>$${totalGanancia}</span></p>
+                <p><span>Módulos Vendidos:</span> <span>${totalModulos}</span></p><p style="color:var(--pending); font-weight:bold;"><span>Diezmo Pendiente:</span> <span>$${totalDiezmoPendiente}</span></p>`;
         }
-
         function exportarDatos() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
-            const dlAnchorElem = document.createElement('a');
-            dlAnchorElem.setAttribute("href", dataStr);
-            dlAnchorElem.setAttribute("download", "lucesitas_backup.json");
-            dlAnchorElem.click();
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state)); const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", "lucesitas_backup.json"); dlAnchorElem.click();
         }
-
         function importarDatos(event) {
-            const file = event.target.files[0]; if (!file) return;
-            const reader = new FileReader();
+            const file = event.target.files[0]; if (!file) return; const reader = new FileReader();
             reader.onload = function(e) {
-                try {
-                    const imported = JSON.parse(e.target.result);
-                    if(confirm('¿Sobrescribir datos actuales con este archivo?')) {
-                        state = imported; guardarEstado(); actualizarSelectComponentes(); alert('Datos importados con éxito');
-                    }
-                } catch (err) { alert('Error al leer el archivo'); }
-            };
-            reader.readAsText(file);
+                try { const imported = JSON.parse(e.target.result); if(confirm('¿Sobrescribir datos actuales con este archivo?')) { state = imported; guardarEstado(); actualizarSelectComponentes(); renderizarTodo(); alert('Datos importados con éxito'); } } 
+                catch (err) { alert('Error al leer el archivo'); }
+            }; reader.readAsText(file);
         }
-
         init();
     </script>
 </body>
